@@ -1,0 +1,164 @@
+# Bes servis: nginx, web, worker, postgres, redis (+ vision ek bileseni).
+# Disariya yalnizca nginx acilir; 8000 portu disa kapalidir.
+
+x-uygulama-ortami: &uygulama-ortami
+  POSTGRES_HOST: postgres
+  POSTGRES_PORT: 5432
+  POSTGRES_DB: ${POSTGRES_DB:-kkontrol}
+  POSTGRES_USER: ${POSTGRES_USER:-kkontrol}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-kkontrol}
+  REDIS_URL: redis://redis:6379/0
+  JWT_GIZLI_ANAHTAR: ${JWT_GIZLI_ANAHTAR:-degistir-beni}
+  JWT_SURE_DK: ${JWT_SURE_DK:-720}
+  KARAR_ESIGI: ${KARAR_ESIGI:-0.80}
+  PENCERE: ${PENCERE:-20}
+  HATA_ORANI_ESIGI: ${HATA_ORANI_ESIGI:-0.10}
+  GORUNTU_MAKS_MB: ${GORUNTU_MAKS_MB:-5}
+  MODEL_MAKS_MB: ${MODEL_MAKS_MB:-200}
+  GORUNTU_SAKLAMA_GUN: ${GORUNTU_SAKLAMA_GUN:-30}
+  GORUNTU_SIHIRLI_BAYT_DENETIMI: ${GORUNTU_SIHIRLI_BAYT_DENETIMI:-true}
+  ONBELLEK_SN: ${ONBELLEK_SN:-60}
+  SAYFA_BOYUT_VARSAYILAN: ${SAYFA_BOYUT_VARSAYILAN:-20}
+  SAYFA_BOYUT_MAKS: ${SAYFA_BOYUT_MAKS:-100}
+  GIRIS_DENEME_SINIRI: ${GIRIS_DENEME_SINIRI:-5}
+  GIRIS_SINIR_PENCERE_SN: ${GIRIS_SINIR_PENCERE_SN:-60}
+  VISION_URL: http://vision:9000
+  VISION_MODU: ${VISION_MODU:-sahte}
+  VISION_ZAMAN_ASIMI_SN: ${VISION_ZAMAN_ASIMI_SN:-30}
+  VERI_DIZINI: /veri
+  SURUM: ${SURUM:-bilinmiyor}
+
+services:
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    depends_on:
+      web:
+        condition: service_healthy
+    ports:
+      - "${NGINX_PORT:-80}:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost/saglik/canli"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  web:
+    build:
+      context: ./backend
+      args:
+        SURUM: ${SURUM:-bilinmiyor}
+    image: ${WEB_IMAJ:-kkontrol-web:yerel}
+    restart: unless-stopped
+    command: ["web"]
+    environment:
+      <<: *uygulama-ortami
+      SEED_CALISTIR: ${SEED_CALISTIR:-1}
+      WEB_ISCI_SAYISI: ${WEB_ISCI_SAYISI:-2}
+    expose:
+      - "8000"
+    volumes:
+      - veri:/veri
+      - modeller:/veri/modeller
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/saglik/canli', timeout=4).status==200 else 1)\""]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 40s
+
+  worker:
+    build:
+      context: ./backend
+      args:
+        SURUM: ${SURUM:-bilinmiyor}
+    image: ${WEB_IMAJ:-kkontrol-web:yerel}
+    restart: unless-stopped
+    command: ["worker"]
+    environment:
+      <<: *uygulama-ortami
+      SEED_CALISTIR: "0"
+    volumes:
+      - veri:/veri
+      - modeller:/veri/modeller
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      web:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import redis,os;redis.Redis.from_url(os.environ['REDIS_URL']).ping()\""]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  vision:
+    build:
+      context: ./vision
+      args:
+        MODEL_URL: ${MODEL_URL:-}
+    image: ${VISION_IMAJ:-kkontrol-vision:yerel}
+    restart: unless-stopped
+    environment:
+      VISION_MODU: ${VISION_MODU:-sahte}
+      VISION_GIRDI_BOYUTU: ${VISION_GIRDI_BOYUTU:-224}
+      VISION_SINIF_SIRASI: ${VISION_SINIF_SIRASI:-hatali,saglam}
+      VISION_MODEL_YOLU: ${VISION_MODEL_YOLU:-/veri/modeller/kalite.onnx}
+      VISION_IS_PARCACIGI: ${VISION_IS_PARCACIGI:-2}
+    expose:
+      - "9000"
+    volumes:
+      - veri:/veri
+      - modeller:/veri/modeller
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:9000/saglik', timeout=4).status==200 else 1)\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-kkontrol}
+      POSTGRES_USER: ${POSTGRES_USER:-kkontrol}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-kkontrol}
+    volumes:
+      - postgres_verisi:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-kkontrol} -d ${POSTGRES_DB:-kkontrol}"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_verisi:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+
+volumes:
+  postgres_verisi:
+  redis_verisi:
+  veri:
+  modeller:

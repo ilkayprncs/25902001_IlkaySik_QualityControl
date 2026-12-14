@@ -1,0 +1,14 @@
+.env
+*.onnx
+*.pt
+*.pth
+veri/
+yedekler/
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.DS_Store
+egitim/veri/

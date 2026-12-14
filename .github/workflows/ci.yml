@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+jobs:
+  testler:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Ortami hazirla
+        run: |
+          cp .env.example .env
+          {
+            echo "SURUM=${GITHUB_SHA::7}"
+            echo "ONBELLEK_SN=10"
+            echo "VISION_MODU=sahte"
+          } >> .env
+          pip install pytest httpx
+
+      - name: Servisleri ayaga kaldir
+        run: docker compose up -d --build
+
+      - name: Saglik bekle
+        run: |
+          for i in $(seq 1 60); do
+            if curl -fsS http://localhost/saglik >/dev/null; then
+              curl -s http://localhost/saglik; echo; exit 0
+            fi
+            sleep 5
+          done
+          docker compose ps
+          docker compose logs --tail=200
+          exit 1
+
+      - name: Kabul ve is kurali testleri
+        env:
+          TEMEL_ADRES: http://localhost
+          ONBELLEK_SN: "10"
+          VISION_MODU: sahte
+        run: python -m pytest -q backend/tests
+
+      - name: Hata durumunda loglar
+        if: failure()
+        run: docker compose logs --tail=300
+
+      - name: Temizlik
+        if: always()
+        run: docker compose down -v
