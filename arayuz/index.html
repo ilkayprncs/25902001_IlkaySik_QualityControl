@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Üretim Hattı Kalite Kontrol</title>
+<link rel="stylesheet" href="stil.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏭</text></svg>">
+</head>
+<body>
+
+<!-- ======================= GİRİŞ ======================= -->
+<section id="girisEkrani" class="giris-sarmal">
+  <form id="girisFormu" class="giris-kart">
+    <div class="marka">
+      <div class="marka-simge">◉</div>
+      <div>
+        <h1>Kalite Kontrol</h1>
+        <p>Üretim hattı görsel muayene sistemi</p>
+      </div>
+    </div>
+
+    <label>
+      <span>Kullanıcı adı</span>
+      <input name="kullanici_adi" autocomplete="username" required autofocus>
+    </label>
+    <label>
+      <span>Parola</span>
+      <input name="parola" type="password" autocomplete="current-password" required>
+    </label>
+
+    <button class="btn btn-ana" type="submit">Giriş yap</button>
+    <p id="girisHata" class="hata-metni" hidden></p>
+
+    <details class="ornek-hesaplar">
+      <summary>Örnek hesaplar</summary>
+      <table>
+        <tr><td>operator</td><td>operator123</td><td>Hat operatörü</td></tr>
+        <tr><td>muhendis</td><td>muhendis123</td><td>Kalite mühendisi</td></tr>
+        <tr><td>yonetici</td><td>yonetici123</td><td>Fabrika yöneticisi</td></tr>
+      </table>
+    </details>
+  </form>
+</section>
+
+<!-- ======================= UYGULAMA ======================= -->
+<div id="uygulama" hidden>
+  <header class="ust-bar">
+    <div class="marka marka-kucuk">
+      <div class="marka-simge">◉</div>
+      <strong>Kalite Kontrol</strong>
+    </div>
+
+    <nav class="sekmeler" id="sekmeler">
+      <button class="sekme" data-bolum="muayene">Muayene</button>
+      <button class="sekme" data-bolum="hatlar">Hatlar ve partiler</button>
+      <button class="sekme" data-bolum="onay" data-rol="kalite_muhendisi,fabrika_yoneticisi">Onay listesi</button>
+      <button class="sekme" data-bolum="rapor">Rapor</button>
+      <button class="sekme" data-bolum="model" data-rol="kalite_muhendisi">Model sürümleri</button>
+    </nav>
+
+    <div class="ust-sag">
+      <button id="bildirimDugmesi" class="ikon-btn" title="Bildirimler">
+        🔔<span id="bildirimSayaci" class="rozet" hidden>0</span>
+      </button>
+      <div class="kullanici">
+        <span id="kullaniciAdi"></span>
+        <span id="kullaniciRol" class="rol-rozeti"></span>
+      </div>
+      <button id="cikisDugmesi" class="btn btn-sade">Çıkış</button>
+    </div>
+  </header>
+
+  <div id="saglikSerit" class="saglik-serit" hidden></div>
+
+  <main>
+    <!-- ---------- MUAYENE ---------- -->
+    <section id="bolum-muayene" class="bolum">
+      <div class="izgara izgara-2">
+        <div class="kart">
+          <h2>Görüntü gönder</h2>
+          <label class="alan">
+            <span>Parti</span>
+            <select id="yuklemePartisi"></select>
+          </label>
+
+          <div id="birakmaAlani" class="birakma-alani">
+            <input type="file" id="dosyaSecici" accept="image/png,image/jpeg" multiple hidden>
+            <div class="birakma-ic">
+              <div class="birakma-simge">⬆</div>
+              <p><strong>Dosyayı buraya sürükleyin</strong> ya da seçmek için tıklayın</p>
+              <p class="ipucu">JPEG veya PNG · en fazla 5 MB</p>
+            </div>
+          </div>
+
+          <div id="sahteIpucu" class="bilgi-kutu">
+            <strong>Sahte mod açık.</strong> Karar dosya adından okunur:
+            <code>hatali__0.93.png</code> → hatalı, güven 0,93.
+            <code>saglam__0.55.png</code> → güven eşiğin altında kaldığı için "belirsiz".
+          </div>
+
+          <div id="yuklemeDurumu" class="yukleme-durumu"></div>
+        </div>
+
+        <div class="kart">
+          <div class="kart-baslik">
+            <h2>Parti durumu</h2>
+            <button class="btn btn-sade btn-kucuk" id="partiYenile">Yenile</button>
+          </div>
+          <div id="partiOzeti" class="parti-ozeti bos">Bir parti seçin.</div>
+        </div>
+      </div>
+
+      <div class="kart">
+        <div class="kart-baslik">
+          <h2>Muayene sonuçları</h2>
+          <div class="suzgecler">
+            <button class="cip etkin" data-karar="">Tümü</button>
+            <button class="cip" data-karar="saglam">Sağlam</button>
+            <button class="cip" data-karar="hatali">Hatalı</button>
+            <button class="cip" data-karar="belirsiz">Belirsiz</button>
+          </div>
+        </div>
+        <div id="sonucListesi" class="liste"></div>
+      </div>
+    </section>
+
+    <!-- ---------- HATLAR ---------- -->
+    <section id="bolum-hatlar" class="bolum" hidden>
+      <div class="izgara izgara-2">
+        <div class="kart">
+          <div class="kart-baslik">
+            <h2>Üretim hatları</h2>
+            <button class="btn btn-ana btn-kucuk" id="hatEkleDugmesi" data-rol="kalite_muhendisi">+ Hat ekle</button>
+          </div>
+          <div id="hatListesi" class="liste"></div>
+        </div>
+
+        <div class="kart">
+          <div class="kart-baslik">
+            <h2>Partiler</h2>
+            <button class="btn btn-ana btn-kucuk" id="partiAcDugmesi" data-rol="kalite_muhendisi,hat_operatoru">+ Parti aç</button>
+          </div>
+          <div id="partiListesi" class="liste"></div>
+        </div>
+      </div>
+
+      <div class="kart">
+        <h2>Hat olayları</h2>
+        <div id="olayListesi" class="liste liste-sik"></div>
+      </div>
+    </section>
+
+    <!-- ---------- ONAY ---------- -->
+    <section id="bolum-onay" class="bolum" hidden>
+      <div class="kart">
+        <div class="kart-baslik">
+          <h2>Onay bekleyen belirsiz sonuçlar</h2>
+          <button class="btn btn-sade btn-kucuk" id="onayYenile">Yenile</button>
+        </div>
+        <p class="aciklama">
+          Güven skoru karar eşiğinin altında kalan sonuçlar burada toplanır.
+          Düzeltmeyi yalnızca kalite mühendisi yapabilir ve gerekçe zorunludur.
+          Sonucun kendisi değişmez; düzeltme ayrı bir kayıt olarak eklenir.
+        </p>
+        <div id="onayListesi" class="liste"></div>
+      </div>
+    </section>
+
+    <!-- ---------- RAPOR ---------- -->
+    <section id="bolum-rapor" class="bolum" hidden>
+      <div class="kart">
+        <div class="kart-baslik">
+          <h2>Kalite raporu</h2>
+          <div class="kart-araclar">
+            <span id="onbellekRozeti" class="onbellek-rozeti"></span>
+            <button class="btn btn-sade btn-kucuk" id="raporYenile">Yenile</button>
+          </div>
+        </div>
+        <div id="raporOzet" class="olcu-izgara"></div>
+      </div>
+
+      <div class="izgara izgara-2">
+        <div class="kart">
+          <h2>Hat bazında</h2>
+          <div id="raporHatlar" class="liste"></div>
+        </div>
+        <div class="kart">
+          <h2>Parti bazında</h2>
+          <div id="raporPartiler" class="liste"></div>
+        </div>
+      </div>
+
+      <div class="kart">
+        <h2>Model sürümüne göre mühendis düzeltme oranı</h2>
+        <div id="raporModeller" class="liste"></div>
+      </div>
+    </section>
+
+    <!-- ---------- MODEL ---------- -->
+    <section id="bolum-model" class="bolum" hidden>
+      <div class="izgara izgara-2">
+        <div class="kart">
+          <h2>Yeni model sürümü yükle</h2>
+          <p class="aciklama">
+            Yalnızca <code>.onnx</code> dosyası kabul edilir (en fazla 200 MB).
+            Yeni sürüm yüklenince önceki sürüm pasif olur; eski sonuçlar değişmez.
+          </p>
+          <label class="alan">
+            <span>Etiket</span>
+            <input id="modelEtiketi" placeholder="resnet18-v1">
+          </label>
+          <label class="alan">
+            <span>Notlar</span>
+            <input id="modelNotlari" placeholder="Kaggle casting, test doğruluğu 0.98">
+          </label>
+          <label class="alan">
+            <span>Model dosyası</span>
+            <input type="file" id="modelDosyasi" accept=".onnx">
+          </label>
+          <button class="btn btn-ana" id="modelYukleDugmesi">Yükle ve etkinleştir</button>
+          <div id="modelDurumu" class="yukleme-durumu"></div>
+        </div>
+
+        <div class="kart">
+          <div class="kart-baslik">
+            <h2>Sürümler</h2>
+            <button class="btn btn-sade btn-kucuk" id="modelYenile">Yenile</button>
+          </div>
+          <div id="modelListesi" class="liste"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Bildirim paneli -->
+  <aside id="bildirimPaneli" class="yan-panel" hidden>
+    <div class="yan-panel-baslik">
+      <h2>Bildirimler</h2>
+      <button class="ikon-btn" id="bildirimKapat">✕</button>
+    </div>
+    <div id="bildirimListesi" class="liste"></div>
+  </aside>
+</div>
+
+<!-- Diyalog -->
+<dialog id="diyalog">
+  <form method="dialog" id="diyalogFormu">
+    <h2 id="diyalogBaslik"></h2>
+    <div id="diyalogIcerik"></div>
+    <p id="diyalogHata" class="hata-metni" hidden></p>
+    <menu>
+      <button value="iptal" class="btn btn-sade">Vazgeç</button>
+      <button value="tamam" class="btn btn-ana" id="diyalogTamam">Tamam</button>
+    </menu>
+  </form>
+</dialog>
+
+<div id="bildirimKutusu" class="bildirim-kutusu"></div>
+
+<script src="uygulama.js"></script>
+</body>
+</html>

@@ -8,6 +8,7 @@ durduran kalite kontrol sistemi.
   hat kamerası (API anahtarıyla)
 - **Ana veriler:** üretim hatları, partiler, parça görüntüleri, model sürümleri,
   muayene sonuçları, mühendis düzeltmeleri, hat olayları
+- **Web arayüzü:** `http://localhost/` — giriş, görüntü gönderme, onay listesi, rapor
 - **API belgesi:** `/api/docs` (OpenAPI şeması: `/api/openapi.json`)
 
 ---
@@ -52,7 +53,30 @@ Migration'lar ve örnek veri (seed) ilk açılışta kendiliğinden uygulanır.
 
 Seed'i kapatmak için `.env` içinde `SEED_CALISTIR=0` yapın.
 
-### Hızlı deneme
+### Web arayüzü
+
+Tarayıcıdan `http://localhost/` adresini açın ve `muhendis / muhendis123` ile girin.
+Arayüz nginx tarafından statik dosya olarak sunulur (`arayuz/` klasörü); ek servis
+ya da derleme adımı gerektirmez, API'yi aynı adres üzerinden kullanır.
+
+| Ekran | Ne yapar |
+|---|---|
+| **Muayene** | Parti seçip görüntü sürükleyin; karar, güven skoru ve kayan pencere hata oranı canlı güncellenir |
+| **Hatlar ve partiler** | Hat ekleme, parti açma/kapatma, durdurulan partiyi yeniden başlatma, vardiya sonu raporu, hat olayları |
+| **Onay listesi** | Belirsiz sonuçlar; kalite mühendisi gerekçe yazarak düzeltir (sonuç değişmez, düzeltme ayrı kayıt olur) |
+| **Rapor** | Hat/parti bazında hata ve belirsiz oranı, model sürümüne göre düzeltme oranı, `X-Cache` rozeti |
+| **Model sürümleri** | `.onnx` yükleme; yeni sürüm aktif olur, önceki pasife düşer |
+| **🔔 Bildirimler** | Arka plan işlerinin ürettiği bildirimler (parti durdurma, belirsiz sonuç, rapor hazır) |
+
+Menüler role göre değişir: hat operatörü onay listesini ve model yüklemeyi görmez,
+fabrika yöneticisi görüntü gönderemez ve parti açamaz.
+
+Sunumdaki canlı gösterim için pratik akış: bir parti açın, arka arkaya
+`saglam__0.95.png` dosyaları gönderin, sonra iki tane `hatali__0.99.png` gönderin —
+kayan pencere oranı eşiği aştığı anda parti kendiliğinden "durduruldu" olur,
+bildirim düşer ve yeni görüntü 409 ile reddedilir.
+
+### Hızlı deneme (API ile)
 
 ```bash
 TOKEN=$(curl -s -X POST http://localhost/api/giris \
@@ -372,6 +396,7 @@ sudo kill -9 $(docker inspect -f '{{.State.Pid}}' kkontrol-web-1)  # kendiliğin
 ├── compose.https.yaml      # HTTPS katmanı (certbot)
 ├── .env.example            # bütün ayarlar
 ├── yedekle.sh / geri_yukle.sh / rollback.sh   # (scripts/ altındakileri çağırır)
+├── arayuz/                 # web arayuzu (nginx statik olarak sunar)
 ├── nginx/nginx.conf, nginx/https.conf
 ├── backend/                # web + worker (aynı imaj)
 │   ├── app/                # FastAPI uygulaması, işler, kurallar
