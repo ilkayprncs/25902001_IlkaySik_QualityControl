@@ -1,0 +1,16 @@
+# Kabuk betikleri ve yapilandirma dosyalari Linux konteynerinde calisir:
+# Windows'ta klonlanirken CRLF'e cevrilmemeleri gerekir.
+* text=auto eol=lf
+
+*.sh      text eol=lf
+*.yaml    text eol=lf
+*.yml     text eol=lf
+*.conf    text eol=lf
+Dockerfile text eol=lf
+.env.example text eol=lf
+
+# Ikili dosyalar
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.onnx binary

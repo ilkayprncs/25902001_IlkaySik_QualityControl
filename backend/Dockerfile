@@ -17,7 +17,8 @@ COPY alembic.ini .
 COPY migrations ./migrations
 COPY app ./app
 COPY giris.sh /giris.sh
-RUN chmod +x /giris.sh && mkdir -p /veri
+# Depo Windows'ta klonlanip satir sonlari CRLF'e cevrilmis olsa bile calissin.
+RUN sed -i 's/\r$//' /giris.sh && chmod +x /giris.sh && mkdir -p /veri
 
 ARG SURUM=bilinmiyor
 ENV SURUM=${SURUM}

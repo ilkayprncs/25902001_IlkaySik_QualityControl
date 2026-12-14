@@ -14,7 +14,7 @@ RUN HTTPS_PROXY="${PIP_VEKIL}" pip install --no-cache-dir ${PIP_EK} -r requireme
 
 COPY main.py .
 COPY model_indir.sh /model_indir.sh
-RUN chmod +x /model_indir.sh && mkdir -p /modeller
+RUN sed -i 's/\r$//' /model_indir.sh && chmod +x /model_indir.sh && mkdir -p /modeller
 
 # Model dosyasi git deposuna commit EDILMEZ; imaj olusturulurken indirilir
 # ya da /veri/modeller volume'unden okunur.
