@@ -3,12 +3,14 @@ from __future__ import annotations
 
 import logging
 import sys
+from pathlib import Path
 
 import redis as redis_kitapligi
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy.exc import IntegrityError, OperationalError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
@@ -53,11 +55,19 @@ for yonlendirici in (
     uygulama.include_router(yonlendirici)
 
 
+# Swagger UI dosyalari imajin icinde tutulur (CDN'e bagimli degildir),
+# boylece /api/docs internet erisimi olmayan bir sunucuda da acilir.
+STATIK_DIZIN = Path(__file__).resolve().parent / "statik"
+uygulama.mount("/api/statik", StaticFiles(directory=STATIK_DIZIN), name="statik")
+
+
 @uygulama.get("/api/docs", include_in_schema=False)
 def api_belgesi() -> object:
     return get_swagger_ui_html(
         openapi_url="/api/openapi.json",
         title="Kalite Kontrol API · OpenAPI",
+        swagger_js_url="/api/statik/swagger-ui-bundle.js",
+        swagger_css_url="/api/statik/swagger-ui.css",
     )
 
 
