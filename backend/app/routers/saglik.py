@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.ayarlar import ayarlar
 from app.servisler.onbellek import redis_saglikli_mi
+from app.servisler.surum import surum
 from app.vt import oturum_al
 
 yonlendirici = APIRouter(tags=["saglik"])
@@ -28,11 +29,11 @@ def saglik(yanit: Response, oturum: Session = Depends(oturum_al)) -> dict:
         "durum": "ok" if tamam else "hata",
         "veritabani": veritabani,
         "redis": redis_durumu,
-        "surum": ayarlar().SURUM,
+        "surum": surum(),
     }
 
 
 @yonlendirici.get("/saglik/canli", include_in_schema=False)
 def canli() -> dict:
     """Konteyner healthcheck'i icin canlilik ucu (bagimlilik denetlemez)."""
-    return {"durum": "ok", "surum": ayarlar().SURUM}
+    return {"durum": "ok", "surum": surum()}

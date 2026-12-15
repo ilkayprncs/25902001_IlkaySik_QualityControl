@@ -349,6 +349,13 @@ Redis'te `ONBELLEK_SN` saniye önbelleğe alınır; yanıtta `X-Cache: HIT|MISS`
 
 - **CI** (`.github/workflows/ci.yml`): her push'ta servisleri ayağa kaldırır ve
   kabul testlerini `VISION_MODU=sahte` ile çalıştırır.
+**`/saglik` yanıtındaki `surum` alanı:** `SURUM` ortam değişkeni verilmişse o
+kullanılır (CD dağıtımında commit SHA ile doldurulur). Verilmemişse ya da
+`yerel` ise, compose'un konteynere salt okunur bağladığı `.git` dizininden
+çalışan commit'in SHA'sı okunur. Böylece temiz bir klonda hiçbir ek adım
+gerekmeden gerçek commit SHA'sı görünür. `git` komutu kullanılmaz, dosyalar
+doğrudan okunur.
+
 - **CD** (`.github/workflows/cd.yml`): `main`'e merge edilince `web` ve `vision`
   imajlarını commit SHA etiketiyle GHCR'ye gönderir, SSH ile sunucuda
   `docker compose pull && up -d` çalıştırır ve `/saglik` yanıtındaki `surum`

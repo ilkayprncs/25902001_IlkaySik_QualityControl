@@ -64,6 +64,10 @@ services:
     volumes:
       - veri:/veri
       - modeller:/veri/modeller
+      # Depodaki commit SHA'si /saglik yanitindaki surum alaninda gosterilsin
+      # diye .git salt okunur baglanir. SURUM ortam degiskeni verilmisse
+      # (CD dagitiminda oyle olur) o oncelikli olur.
+      - ./.git:/depo-git:ro
     depends_on:
       postgres:
         condition: service_healthy
@@ -90,6 +94,10 @@ services:
     volumes:
       - veri:/veri
       - modeller:/veri/modeller
+      # Depodaki commit SHA'si /saglik yanitindaki surum alaninda gosterilsin
+      # diye .git salt okunur baglanir. SURUM ortam degiskeni verilmisse
+      # (CD dagitiminda oyle olur) o oncelikli olur.
+      - ./.git:/depo-git:ro
     depends_on:
       postgres:
         condition: service_healthy
