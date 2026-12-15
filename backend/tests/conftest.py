@@ -36,7 +36,11 @@ def png_bayt(genislik: int = 8, yukseklik: int = 8, dolgu: int = 0) -> bytes:
 
 @pytest.fixture(scope="session")
 def istemci() -> httpx.Client:
-    with httpx.Client(base_url=TEMEL_ADRES, timeout=60.0) as c:
+    # Yerel HTTPS denemesinde sertifika kendi imzaladigimiz sertifikadir;
+    # TEST_TLS_DOGRULA=0 ile dogrulama kapatilir. Gercek sunucuda
+    # (Let's Encrypt) bu degisken verilmez ve dogrulama acik kalir.
+    dogrula = os.getenv("TEST_TLS_DOGRULA", "1") not in ("0", "hayir", "false")
+    with httpx.Client(base_url=TEMEL_ADRES, timeout=60.0, verify=dogrula) as c:
         yield c
 
 

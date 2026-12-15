@@ -361,8 +361,15 @@ Redis'te `ONBELLEK_SN` saniye önbelleğe alınır; yanıtta `X-Cache: HIT|MISS`
 
 ```bash
 ./rollback.sh <etiket>        # örn. ./rollback.sh a1b2c3d
-curl -s http://localhost/saglik   # surum alanı önceki SHA'yı gösterir
 ```
+
+Betik sırayla: hedef etiketli `web` ve `vision` imajlarının var olduğunu
+doğrular (yoksa **hiçbir şeye dokunmadan** hata verir), `.env` içindeki
+`SURUM`/`WEB_IMAJ`/`VISION_IMAJ` satırlarını günceller, servisleri yeniden
+oluşturur ve `/saglik` yanıtındaki `surum` alanının hedef etikete eşit
+olmasını bekler. Dağıtım doğrulanamazsa `.env` eski hâline döndürülür, yani
+başarısız bir geri dönüş yapılandırmayı bozmaz. Yeni değerler `.env`'e
+yazıldığı için sunucu yeniden başlasa da aynı sürüm ayakta kalır.
 
 **Yedekleme ve geri yükleme:**
 
@@ -372,16 +379,65 @@ curl -s http://localhost/saglik   # surum alanı önceki SHA'yı gösterir
 ./geri_yukle.sh ./yedekler/yedek-20261214-120000.sql.gz
 ```
 
-**HTTPS (sunucu internete açıksa):** `compose.https.yaml` ve `nginx/https.conf`
-hazırdır; DuckDNS alan adı + Let's Encrypt (certbot) ile:
+### 7.1 HTTPS
+
+HTTPS ayrı bir compose katmanıdır: `compose.https.yaml`. Alan adı
+`nginx/https.conf.template` içine **elle yazılmaz**; `.env` dosyasındaki
+`ALAN_ADI` değişkeninden gelir ve nginx açılışta şablonu doldurur.
+
+**Gerçek sunucuda (DuckDNS alan adı + Let's Encrypt):**
+
+```bash
+echo "ALAN_ADI=<alan-adi>.duckdns.org" >> .env
+```
+
+```bash
+docker compose -f compose.yaml -f compose.https.yaml up -d nginx
+```
 
 ```bash
 docker compose -f compose.yaml -f compose.https.yaml run --rm certbot \
-  certonly --webroot -w /var/www/certbot -d <alan-adi>.duckdns.org \
+  certonly --webroot -w /var/www/certbot -d "<alan-adi>.duckdns.org" \
   --email <eposta> --agree-tos --no-eff-email
-sed -i 's/ALAN_ADI/<alan-adi>.duckdns.org/g' nginx/https.conf
+```
+
+```bash
 docker compose -f compose.yaml -f compose.https.yaml up -d
 ```
+
+Alan adının sunucunun IP adresine yönlendirilmiş, 80 ve 443 portlarının
+dışarıya açık olması gerekir; Let's Encrypt doğrulamayı `/.well-known/
+acme-challenge/` yolundan yapar. `certbot` servisi 12 saatte bir yenileme
+dener. CD akışının da HTTPS katmanını kullanması için sunucudaki `.env`
+dosyasına şunu ekleyin:
+
+```bash
+COMPOSE_FILE=compose.yaml:compose.https.yaml
+```
+
+**Sunucusuz denemek için (kendi imzaladığımız sertifika):**
+
+```bash
+./scripts/yerel_sertifika.sh localhost
+```
+
+```bash
+ALAN_ADI=localhost docker compose -f compose.yaml -f compose.https.yaml up -d
+```
+
+Tarayıcı "güvenilmiyor" uyarısı verir; sertifikayı kendimiz imzaladığımız için
+normaldir. Bu kurulumda doğrulananlar: `http://localhost/...` → `301` ile
+`https://`'ye yönlenir, TLS 1.3 ile bağlanılır, `Strict-Transport-Security`,
+`X-Content-Type-Options` ve `X-Frame-Options` başlıkları döner, ACME doğrulama
+yolu HTTP üzerinden erişilebilir kalır ve tüm test takımı HTTPS üzerinden
+geçer:
+
+```bash
+TEMEL_ADRES=https://localhost TEST_TLS_DOGRULA=0 python -m pytest -q backend/tests
+```
+
+`TEST_TLS_DOGRULA=0` yalnızca kendi imzaladığımız sertifika içindir; gerçek
+sunucuda verilmez ve sertifika doğrulaması açık kalır.
 
 ---
 
@@ -446,7 +502,7 @@ sudo kill -9 $(docker inspect -f '{{.State.Pid}}' kkontrol-web-1)  # kendiliğin
 ├── .env.example            # bütün ayarlar
 ├── yedekle.sh / geri_yukle.sh / rollback.sh   # (scripts/ altındakileri çağırır)
 ├── arayuz/                 # web arayuzu (nginx statik olarak sunar)
-├── nginx/nginx.conf, nginx/https.conf
+├── nginx/nginx.conf, nginx/https.conf.template
 ├── backend/                # web + worker (aynı imaj)
 │   ├── app/                # FastAPI uygulaması, işler, kurallar
 │   ├── migrations/         # Alembic

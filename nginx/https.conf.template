@@ -1,5 +1,6 @@
-# HTTPS yapilandirmasi. ALAN_ADI yerine kendi alan adinizi yazin
-# (ornegin kkontrol.duckdns.org) ve compose.https.yaml ile baslatin.
+# HTTPS yapilandirma SABLONU. ${ALAN_ADI} degeri .env dosyasindan gelir ve
+# nginx imaji acilista envsubst ile doldurur; bu dosya elle duzenlenmez.
+# Calistirma: docker compose -f compose.yaml -f compose.https.yaml up -d
 
 server {
     listen 80;
@@ -18,10 +19,10 @@ server {
 server {
     listen 443 ssl;
     http2 on;
-    server_name ALAN_ADI;
+    server_name ${ALAN_ADI};
 
-    ssl_certificate     /etc/letsencrypt/live/ALAN_ADI/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/ALAN_ADI/privkey.pem;
+    ssl_certificate     /etc/letsencrypt/live/${ALAN_ADI}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/${ALAN_ADI}/privkey.pem;
     ssl_protocols TLSv1.2 TLSv1.3;
 
     client_max_body_size 210M;
