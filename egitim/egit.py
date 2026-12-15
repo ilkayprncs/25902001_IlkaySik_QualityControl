@@ -1,16 +1,22 @@
-"""Dokum parcasi kalite siniflandirma modelini egitir ve ONNX'e aktarir.
+"""Uretim hatti gorsel kalite siniflandirma modelini egitir ve ONNX'e aktarir.
 
-Veri seti: Kaggle "casting product image data for quality inspection"
-  https://www.kaggle.com/datasets/ravirajsinh45/real-life-industrial-dataset-of-casting-product
-Lisans: CC BY-NC-SA 4.0 (ticari olmayan kullanim) -> README'de belirtilmistir.
+Kullanilan veri seti: DAGM 2007 endustriyel optik muayene veri kumesi
+  https://huggingface.co/datasets/hdtech/dagm_defect_detection_textured_surfaces
+Goruntuler yapay olarak uretilmis doku yuzeyleridir; gercek kisi verisi icermez.
+Arsivi `veri_hazirla.py` ile asagidaki duzene donusturun.
 
-Beklenen dizin yapisi (Kaggle arsivindeki gibi):
-  veri/casting_data/train/{def_front,ok_front}/*.jpeg
-  veri/casting_data/test/{def_front,ok_front}/*.jpeg
+Beklenen dizin yapisi:
+  <veri>/train/{hatali,saglam}/*.png
+  <veri>/test/{hatali,saglam}/*.png
+
+Kaggle "casting product" veri kumesinin kendi klasor adlari (def_front /
+ok_front) da kabul edilir; her iki durumda da alfabetik siralama kusurlu
+sinifi 0. indise koyar.
 
 Kullanim:
   pip install -r requirements.txt
-  python egit.py --veri veri/casting_data --cikti ../kalite.onnx --donem 5
+  python veri_hazirla.py --arsiv dagm.zip --cikti veri/dagm
+  python egit.py --veri veri/dagm --cikti ../kalite.onnx --donem 5
 """
 from __future__ import annotations
 
@@ -24,8 +30,9 @@ from torch.utils.data import DataLoader
 from torchvision import datasets, models, transforms
 
 # Sinif sirasi vision servisindeki VISION_SINIF_SIRASI ile AYNI olmalidir.
-# ImageFolder alfabetik siralar: def_front=0 (hatali), ok_front=1 (saglam)
+# ImageFolder alfabetik siralar: hatali=0, saglam=1 (def_front=0, ok_front=1).
 SINIF_SIRASI = ["hatali", "saglam"]
+KUSURLU_ADLARI = ("hatali", "def")
 
 
 def veri_yukleyiciler(kok: str, boyut: int, yigin: int):
@@ -44,7 +51,9 @@ def veri_yukleyiciler(kok: str, boyut: int, yigin: int):
     egitim = datasets.ImageFolder(os.path.join(kok, "train"), egitim_donusumu)
     test = datasets.ImageFolder(os.path.join(kok, "test"), test_donusumu)
     print(f"siniflar: {egitim.classes} -> {SINIF_SIRASI}")
-    assert egitim.classes[0].startswith("def"), "0. sinif 'def_front' (hatali) olmali"
+    assert egitim.classes[0].startswith(KUSURLU_ADLARI), (
+        f"0. sinif kusurlu sinif olmali; bulunan: {egitim.classes[0]}"
+    )
     return (
         DataLoader(egitim, batch_size=yigin, shuffle=True, num_workers=2),
         DataLoader(test, batch_size=yigin, shuffle=False, num_workers=2),
@@ -72,7 +81,7 @@ def dogrulugu_olc(model: nn.Module, yukleyici: DataLoader, aygit: str) -> float:
 
 def main() -> None:
     ayrıstirici = argparse.ArgumentParser()
-    ayrıstirici.add_argument("--veri", default="veri/casting_data")
+    ayrıstirici.add_argument("--veri", default="veri/dagm")
     ayrıstirici.add_argument("--cikti", default="kalite.onnx")
     ayrıstirici.add_argument("--donem", type=int, default=5)
     ayrıstirici.add_argument("--yigin", type=int, default=32)

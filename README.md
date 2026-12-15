@@ -217,11 +217,28 @@ saglam__0.55.png  ->  karar: sağlam, güven 0,55 -> eşiğin altında -> "belir
 çalıştırır (GPU gerekmez). Kullanılan kütüphaneler: `onnxruntime`,
 `opencv-python-headless`.
 
-**Veri seti:** Kaggle — *Real life industrial dataset of casting product*
-("casting product image data for quality inspection"),
-<https://www.kaggle.com/datasets/ravirajsinh45/real-life-industrial-dataset-of-casting-product>
-Lisans: **CC BY-NC-SA 4.0** (ticari olmayan kullanım). Sınıflar:
-`def_front` (hatalı) ve `ok_front` (sağlam).
+**Veri seti:** **DAGM 2007** — endüstriyel optik muayene için yapay olarak
+üretilmiş doku yüzey görüntüleri,
+<https://huggingface.co/datasets/hdtech/dagm_defect_detection_textured_surfaces>
+Veri kümesi 10 doku sınıfından 16 100 görüntü içerir; bir görüntünün yanında
+kusur maskesi (`<numara>_label.PNG`) varsa o görüntü **hatalı**, yoksa
+**sağlam** sayılır. Görüntüler bilgisayarda üretilmiştir, gerçek kişi verisi
+içermez (Yönerge §7).
+
+Veri kümesi dengesizdir (yaklaşık 1 hatalı / 7 sağlam). `egitim/veri_hazirla.py`
+arşivi okur, her bölümde sağlam görüntüleri hatalı sayısına eşitler ve eğitim
+klasör düzenini oluşturur:
+
+```bash
+cd egitim
+python veri_hazirla.py --arsiv dagm.zip --cikti veri/dagm --boyut 256
+# train/hatali: 1046 · train/saglam: 1046
+# test/hatali:  1054 · test/saglam:  1054
+```
+
+Kaggle *casting product* veri kümesinin klasör adları (`def_front` / `ok_front`)
+da desteklenir; her iki durumda da alfabetik sıralama hatalı sınıfı 0. indise
+koyar ve `VISION_SINIF_SIRASI=hatali,saglam` ile uyumlu olur.
 
 **Model:** ImageNet'te önceden eğitilmiş **ResNet18** (`torchvision`,
 lisans: BSD-3-Clause) son katmanı iki sınıfa uyarlanarak ince ayarlanır
@@ -232,10 +249,7 @@ lisans: BSD-3-Clause) son katmanı iki sınıfa uyarlanarak ince ayarlanır
 ```bash
 cd egitim
 pip install -r requirements.txt
-# Kaggle arşivini egitim/veri/ altına açın:
-#   veri/casting_data/train/{def_front,ok_front}/
-#   veri/casting_data/test/{def_front,ok_front}/
-python egit.py --veri veri/casting_data --cikti kalite.onnx --donem 5
+python egit.py --veri veri/dagm --cikti kalite.onnx --donem 6
 ```
 
 Betik her dönemde test doğruluğunu yazar ve sonunda ONNX dosyasını üretir
@@ -251,7 +265,7 @@ doğru, yani %85'tir.
 curl -X POST http://localhost/api/model-surumleri \
   -H "Authorization: Bearer $TOKEN" \
   -F "dosya=@egitim/kalite.onnx" -F "etiket=resnet18-v1" \
-  -F "notlar=Kaggle casting, test dogrulugu 0.98"
+  -F "notlar=DAGM 2007, ResNet18 transfer ogrenme"
 
 # 2) Gerçek moda geçin
 sed -i 's/^VISION_MODU=.*/VISION_MODU=gercek/' .env
