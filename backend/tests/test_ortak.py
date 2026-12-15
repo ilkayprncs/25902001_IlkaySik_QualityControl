@@ -182,3 +182,39 @@ def test_rapor_icerigi(istemci, muhendis, operator, parti):
     assert "belirsiz_orani" in parti_satiri
     for satir in govde["model_surumleri"]:
         assert "duzeltme_orani" in satir
+
+def test_rapor_onbellek_suresi_sonra_guncellenir(istemci, muhendis, operator, parti):
+    """Yeni hatali karar gelince, onbellek suresi gectikten sonra rapordaki
+    hata orani guncellenir (Yonerge 5.1, modul 7).
+
+    ONBELLEK_SN kisa degilse (final gunu 10 saniye ile calistirilir) test
+    atlanir; uzun beklemek test suresini gereksiz uzatir.
+    """
+    if ONBELLEK_SN > 15:
+        pytest.skip(f"ONBELLEK_SN={ONBELLEK_SN}; kisa onbellek ile calistirin")
+
+    suzgec = {"parti_id": parti["id"]}
+
+    ilk = goruntu_gonder(istemci, operator, parti["id"], "saglam__0.99.png")
+    sonucu_bekle(istemci, muhendis, ilk.json()["id"])
+
+    birinci = istemci.get("/api/rapor", params=suzgec, headers=baslik(muhendis))
+    assert birinci.status_code == 200
+    satir = next(s for s in birinci.json()["partiler"] if s["parti_id"] == parti["id"])
+    onceki_oran = satir["hata_orani"]
+
+    ikinci = goruntu_gonder(istemci, operator, parti["id"], "hatali__0.99.png")
+    sonucu_bekle(istemci, muhendis, ikinci.json()["id"])
+
+    # Onbellek daha dolmadi: rapor hala eski degeri verir.
+    onbellekli = istemci.get("/api/rapor", params=suzgec, headers=baslik(muhendis))
+    assert onbellekli.headers.get("X-Cache") == "HIT"
+
+    time.sleep(ONBELLEK_SN + 2)
+
+    yeni = istemci.get("/api/rapor", params=suzgec, headers=baslik(muhendis))
+    assert yeni.headers.get("X-Cache") == "MISS"
+    yeni_satir = next(s for s in yeni.json()["partiler"] if s["parti_id"] == parti["id"])
+    assert yeni_satir["hatali"] >= 1
+    assert yeni_satir["hata_orani"] > onceki_oran, (onceki_oran, yeni_satir)
+
