@@ -52,7 +52,10 @@ def test_O05_hata_bicimi_ve_durum_kodlari(istemci, muhendis):
 
 
 def test_O07_onbellek_basligi(istemci, muhendis):
-    anahtar = {"hat_id": 999999}  # bos ama gecerli bir suzgec
+    # Her calistirmada farkli bir suzgec kullanilir: sabit bir deger
+    # kullanilsaydi onceki calistirmanin onbellegi ONBELLEK_SN boyunca
+    # yasadigi icin ilk istek "HIT" donebilirdi.
+    anahtar = {"hat_id": 900000 + int(time.time()) % 99999}  # bos ama gecerli bir suzgec
     birinci = istemci.get("/api/rapor", params=anahtar, headers=baslik(muhendis))
     assert birinci.status_code == 200
     assert birinci.headers.get("X-Cache") == "MISS", birinci.headers

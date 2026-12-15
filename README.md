@@ -285,10 +285,32 @@ sed -i 's/^VISION_MODU=.*/VISION_MODU=gercek/; s/^VISION_GIRDI_BOYUTU=.*/VISION_
 docker compose up -d vision worker
 ```
 
-Alternatif olarak `.env` içinde `MODEL_URL=https://.../kalite.onnx` verilirse model
-`vision` imajı oluşturulurken indirilir (`vision/model_indir.sh`), ya da dosya
-doğrudan `modeller` volume'una konur. **Model hiçbir durumda commit edilmez**
-(`.gitignore` içinde `*.onnx`).
+#### Eğitilmiş modeli hazır indirme
+
+Eğitilmiş model bu deponun **Releases** bölümünde yayımlanmıştır (git geçmişinde
+**tutulmaz**; `.gitignore` içinde `*.onnx`):
+
+<https://github.com/ilkayprncs/25902001_IlkaySik_QualityControl/releases/tag/model-resnet18-dagm-v1>
+
+```bash
+MODEL_ADRESI=https://github.com/ilkayprncs/25902001_IlkaySik_QualityControl/releases/download/model-resnet18-dagm-v1/kalite.onnx
+curl -L -o kalite.onnx "$MODEL_ADRESI"
+sha256sum kalite.onnx
+# beklenen: 965e98fbfbccbadd8e095057978147640c9f5c73df0bfc0f0635b1df29b5bd0b
+```
+
+Modeli ya yukarıdaki gibi API ile sürüm olarak yükleyin, ya da `.env` içinde
+şu değişkeni verin; `vision` imajı oluşturulurken dosya kendiliğinden iner
+(`vision/model_indir.sh`):
+
+```bash
+MODEL_URL=https://github.com/ilkayprncs/25902001_IlkaySik_QualityControl/releases/download/model-resnet18-dagm-v1/kalite.onnx
+VISION_MODU=gercek
+VISION_GIRDI_BOYUTU=320
+```
+
+Üçüncü seçenek: dosyayı doğrudan `modeller` volume'una koymak. **Model hiçbir
+durumda commit edilmez.**
 
 **ONNX boru hattı duman testi:** `egitim/duman_modeli_uret.py`, eğitim verisi
 olmadan küçük bir ONNX modeli üretir (parlaklığa bakar). Gerçek mod yolunun

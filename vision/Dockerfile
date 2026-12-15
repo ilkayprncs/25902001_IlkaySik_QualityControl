@@ -14,7 +14,10 @@ RUN HTTPS_PROXY="${PIP_VEKIL}" pip install --no-cache-dir ${PIP_EK} -r requireme
 
 COPY main.py .
 COPY model_indir.sh /model_indir.sh
-RUN sed -i 's/\r$//' /model_indir.sh && chmod +x /model_indir.sh && mkdir -p /modeller
+COPY giris.sh /giris.sh
+RUN sed -i 's/\r$//' /model_indir.sh /giris.sh \
+    && chmod +x /model_indir.sh /giris.sh \
+    && mkdir -p /modeller
 
 # Model dosyasi git deposuna commit EDILMEZ; imaj olusturulurken indirilir
 # ya da /veri/modeller volume'unden okunur.
@@ -22,4 +25,5 @@ ARG MODEL_URL=""
 RUN MODEL_URL="${MODEL_URL}" /model_indir.sh || echo "[model] indirilmedi; volume'den okunacak"
 
 EXPOSE 9000
+ENTRYPOINT ["/giris.sh"]
 CMD ["uvicorn", "main:uygulama", "--host", "0.0.0.0", "--port", "9000", "--workers", "1"]
