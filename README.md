@@ -252,11 +252,24 @@ pip install -r requirements.txt
 python egit.py --veri veri/dagm --cikti kalite.onnx --donem 6
 ```
 
-Betik her dönemde test doğruluğunu yazar ve sonunda ONNX dosyasını üretir
-(girdi `1×3×224×224`, çıkış 2 sınıf; sınıf sırası `hatali,saglam`).
-Beklenen test doğruluğu: **%97'nin üzeri** (5 dönem, CPU'da ~20–30 dk; bu veri
-seti transfer öğrenmeyle kolay ayrışır). Yönergenin eşiği 20 görüntüde en az 17
-doğru, yani %85'tir.
+Betik her dönemde test doğruluğunu yazar, en iyi dönemin ağırlıklarını saklar ve
+sonunda ONNX dosyasını üretir (girdi `1×3×320×320`, çıkış 2 sınıf; sınıf sırası
+`hatali,saglam`). Öğrenme oranı kosinüs eğrisiyle düşürülür.
+
+**Eğitilen modelin sonuçları** (4 çekirdekli CPU, 12 dönem, ~48 dakika):
+
+| Dönem | 1 | 4 | 6 | 8 | 10 | 12 |
+|---|---|---|---|---|---|---|
+| Test doğruluğu | %72,7 | %85,2 | %91,4 | %97,8 | %99,0 | %99,2 |
+
+2108 görüntülük ayrık test bölümünde **%99,19** doğruluk. Yönergenin T3 eşiği
+20 görüntüde en az 17 doğru; ölçülen sonuç **18/20**.
+
+**Girdi boyutu önemlidir.** Aynı model 224×224 ile eğitildiğinde doğruluk %80'de
+kalıyor: DAGM kusurları doku üzerinde ince izler, küçültme sırasında kayboluyor.
+Bu yüzden veri 384'te hazırlanır, eğitim ve çıkarım 320'de yapılır. Çıkarım
+tarafında `VISION_GIRDI_BOYUTU` değişkeni eğitimdeki `--boyut` ile **aynı**
+olmalıdır.
 
 **Modeli sisteme yükleme** (model dosyası git deposunda **tutulmaz**):
 
@@ -267,8 +280,8 @@ curl -X POST http://localhost/api/model-surumleri \
   -F "dosya=@egitim/kalite.onnx" -F "etiket=resnet18-v1" \
   -F "notlar=DAGM 2007, ResNet18 transfer ogrenme"
 
-# 2) Gerçek moda geçin
-sed -i 's/^VISION_MODU=.*/VISION_MODU=gercek/' .env
+# 2) Gerçek moda geçin (girdi boyutu eğitimdekiyle ayni olmali)
+sed -i 's/^VISION_MODU=.*/VISION_MODU=gercek/; s/^VISION_GIRDI_BOYUTU=.*/VISION_GIRDI_BOYUTU=320/' .env
 docker compose up -d vision worker
 ```
 

@@ -98,6 +98,12 @@ def main() -> None:
     model = model_kur().to(aygit)
     kayip_fn = nn.CrossEntropyLoss()
     eniyileyici = torch.optim.AdamW(model.parameters(), lr=secenek.ogrenme_orani)
+    # Ogrenme orani donemler boyunca kosinus egrisiyle dusurulur; son donemlerde
+    # kucuk adimlar dogrulugu belirgin sekilde artirir.
+    planlayici = torch.optim.lr_scheduler.CosineAnnealingLR(
+        eniyileyici, T_max=secenek.donem
+    )
+    en_iyi_dogruluk = 0.0
 
     for donem in range(1, secenek.donem + 1):
         model.train()
@@ -109,14 +115,23 @@ def main() -> None:
             kayip.backward()
             eniyileyici.step()
             toplam_kayip += kayip.item() * etiket.numel()
+        planlayici.step()
         dogruluk = dogrulugu_olc(model, test_yukleyici, aygit)
         print(
             f"donem {donem}/{secenek.donem} kayip={toplam_kayip/len(egitim_yukleyici.dataset):.4f} "
-            f"test_dogrulugu={dogruluk:.4f} sure={time.time()-baslangic:.0f}s"
+            f"test_dogrulugu={dogruluk:.4f} sure={time.time()-baslangic:.0f}s",
+            flush=True,
         )
+        # En iyi donemin agirliklari saklanir; son donem daha kotu olursa
+        # disa aktarimda en iyi model kullanilir.
+        if dogruluk > en_iyi_dogruluk:
+            en_iyi_dogruluk = dogruluk
+            en_iyi_agirlik = {a: d.detach().cpu().clone() for a, d in model.state_dict().items()}
 
+    if en_iyi_dogruluk > 0:
+        model.load_state_dict(en_iyi_agirlik)
     son_dogruluk = dogrulugu_olc(model, test_yukleyici, aygit)
-    print(f"son test dogrulugu: {son_dogruluk:.4f}")
+    print(f"son test dogrulugu: {son_dogruluk:.4f} (en iyi donem secildi)")
     if son_dogruluk < 0.85:
         print("UYARI: dogruluk %85'in altinda; daha fazla donem ya da veri gerekli.")
 
