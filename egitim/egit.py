@@ -133,6 +133,11 @@ def main() -> None:
         if dogruluk > en_iyi_dogruluk:
             en_iyi_dogruluk = dogruluk
             en_iyi_agirlik = {a: d.detach().cpu().clone() for a, d in model.state_dict().items()}
+            # Egitim yarida kesilse de en iyi agirliklar kaybolmasin diye
+            # her iyilesmede diske yazilir; --surdur ile devam edilebilir.
+            ara_yol = os.path.splitext(secenek.cikti)[0] + ".eniyi.pt"
+            torch.save(en_iyi_agirlik, ara_yol)
+            print(f"  ara kayit: {ara_yol} (dogruluk={dogruluk:.4f})", flush=True)
 
     if en_iyi_dogruluk > 0:
         model.load_state_dict(en_iyi_agirlik)
