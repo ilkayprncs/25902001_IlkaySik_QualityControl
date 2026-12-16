@@ -37,3 +37,19 @@ def saglik(yanit: Response, oturum: Session = Depends(oturum_al)) -> dict:
 def canli() -> dict:
     """Konteyner healthcheck'i icin canlilik ucu (bagimlilik denetlemez)."""
     return {"durum": "ok", "surum": surum()}
+
+
+@yonlendirici.get("/api/yapilandirma", tags=["yapilandirma"])
+def yapilandirma() -> dict:
+    """Arayuzun davranisini ayarlara gore degistirebilmesi icin genel bilgiler.
+
+    Gizli hicbir deger dondurmez; yalnizca is kurallarinin esikleri ve
+    goruntu siniflandirma modu.
+    """
+    a = ayarlar()
+    return {
+        "vision_modu": a.VISION_MODU,
+        "karar_esigi": a.KARAR_ESIGI,
+        "pencere": a.PENCERE,
+        "hata_orani_esigi": a.HATA_ORANI_ESIGI,
+    }

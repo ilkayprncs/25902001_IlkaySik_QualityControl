@@ -218,3 +218,12 @@ def test_rapor_onbellek_suresi_sonra_guncellenir(istemci, muhendis, operator, pa
     assert yeni_satir["hatali"] >= 1
     assert yeni_satir["hata_orani"] > onceki_oran, (onceki_oran, yeni_satir)
 
+
+
+def test_yapilandirma_ucu_modu_bildirir(istemci):
+    """Arayuz sahte/gercek modu bu uctan ogrenir; gizli deger donmez."""
+    yanit = istemci.get("/api/yapilandirma")
+    assert yanit.status_code == 200, yanit.text
+    govde = yanit.json()
+    assert govde["vision_modu"] in {"sahte", "gercek"}
+    assert set(govde) == {"vision_modu", "karar_esigi", "pencere", "hata_orani_esigi"}

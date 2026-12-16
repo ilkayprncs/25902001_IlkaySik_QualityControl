@@ -146,12 +146,25 @@ function sekmeyeGec(ad) {
   if (ad === "muayene") { partileriYukle(); sonuclariYukle(); }
 }
 
+/* ---------------- Yapılandırma ---------------- */
+async function yapilandirmayiYukle() {
+  try {
+    const yanit = await fetch("/api/yapilandirma");
+    if (!yanit.ok) return;
+    const govde = await yanit.json();
+    durum.sahteMod = govde.vision_modu !== "gercek";
+  } catch {
+    /* ulasilamazsa varsayilan korunur */
+  }
+  const ipucu = $("#sahteIpucu");
+  if (ipucu) ipucu.hidden = !durum.sahteMod;
+}
+
 /* ---------------- Sağlık ---------------- */
 async function saglikDenetle() {
   try {
     const yanit = await fetch("/saglik");
     const govde = await yanit.json();
-    durum.sahteMod = true;
     const serit = $("#saglikSerit");
     if (yanit.status !== 200) {
       serit.hidden = false;
@@ -656,6 +669,7 @@ async function baslat() {
   $("#kullaniciRol").textContent = rolAdi(durum.kullanici.rol);
   rolFiltresiUygula();
 
+  await yapilandirmayiYukle();
   await saglikDenetle();
   await hatlariYukle();
   await partileriYukle();
