@@ -256,14 +256,36 @@ Betik her dönemde test doğruluğunu yazar, en iyi dönemin ağırlıklarını 
 sonunda ONNX dosyasını üretir (girdi `1×3×320×320`, çıkış 2 sınıf; sınıf sırası
 `hatali,saglam`). Öğrenme oranı kosinüs eğrisiyle düşürülür.
 
-**Eğitilen modelin sonuçları** (4 çekirdekli CPU, 12 dönem, ~48 dakika):
+**Karma eğitim.** Model iki veri setinin **birleşimiyle** eğitilir: DAGM 2007 ve
+Kaggle *casting product*. Tek veri setiyle eğitilen model diğerinde zayıf
+kalıyordu; karma eğitim ikisinde de yüksek başarım verir. `veri_hazirla.py`
+`--ekle` seçeneğiyle ikinci arşivi aynı çıktı dizinine ekler:
 
-| Dönem | 1 | 4 | 6 | 8 | 10 | 12 |
-|---|---|---|---|---|---|---|
-| Test doğruluğu | %72,7 | %85,2 | %91,4 | %97,8 | %99,0 | %99,2 |
+```bash
+python veri_hazirla.py --arsiv dagm.zip     --cikti veri/karma --boyut 384
+python veri_hazirla.py --arsiv casting.zip  --cikti veri/karma --boyut 384 --ekle --en-fazla 1600
+python egit.py --veri veri/karma --cikti kalite.onnx --donem 14 --boyut 320
+```
 
-2108 görüntülük ayrık test bölümünde **%99,19** doğruluk. Yönergenin T3 eşiği
-20 görüntüde en az 17 doğru; ölçülen sonuç **18/20**.
+**Eğitilen modelin sonuçları** (4 çekirdekli CPU, 14 dönem, ~1 saat 50 dakika):
+
+| Dönem | 1 | 3 | 5 | 7 | 10 | 12 | 14 |
+|---|---|---|---|---|---|---|---|
+| Test doğruluğu | %66,2 | %85,6 | %85,6 | %94,4 | %98,9 | %99,1 | %99,2 |
+
+2632 görüntülük ayrık test bölümünde ölçülen sonuçlar:
+
+| | Ham doğruluk | T3-etkin* | "belirsiz" |
+|---|---|---|---|
+| Casting | %99,81 | %99,81 | 0 |
+| DAGM | %99,10 | %98,81 | 12 |
+| **Toplam** | **%99,24** | **%99,01** | **12** |
+
+\* T3-etkin: güveni `KARAR_ESIGI`'nin (0.80) altında kalan kararlar **"belirsiz"**
+olur ve yönergenin T3 ölçütünde **yanlış** sayılır.
+
+Yönergenin T3 eşiği 20 görüntüde en az 17 doğru. Çalışan sistem üzerinden
+(API → kuyruk → vision) ölçülen sonuçlar: **casting 20/20**, **DAGM 19/20**.
 
 **Girdi boyutu önemlidir.** Aynı model 224×224 ile eğitildiğinde doğruluk %80'de
 kalıyor: DAGM kusurları doku üzerinde ince izler, küçültme sırasında kayboluyor.
@@ -283,8 +305,8 @@ ulaşılamazsa yükleme **503** verir.
 # 1) API ile sürüm olarak yükleyin (önceki sürüm pasif olur)
 curl -X POST http://localhost/api/model-surumleri \
   -H "Authorization: Bearer $TOKEN" \
-  -F "dosya=@egitim/kalite.onnx" -F "etiket=resnet18-v1" \
-  -F "notlar=DAGM 2007, ResNet18 transfer ogrenme"
+  -F "dosya=@egitim/kalite.onnx" -F "etiket=resnet18-karma-v2" \
+  -F "notlar=DAGM 2007 + Kaggle casting, ResNet18 transfer ogrenme"
 
 # 2) Gerçek moda geçin (girdi boyutu eğitimdekiyle ayni olmali)
 sed -i 's/^VISION_MODU=.*/VISION_MODU=gercek/; s/^VISION_GIRDI_BOYUTU=.*/VISION_GIRDI_BOYUTU=320/' .env
@@ -296,13 +318,13 @@ docker compose up -d vision worker
 Eğitilmiş model bu deponun **Releases** bölümünde yayımlanmıştır (git geçmişinde
 **tutulmaz**; `.gitignore` içinde `*.onnx`):
 
-<https://github.com/ilkayprncs/25902001_IlkaySik_QualityControl/releases/tag/model-resnet18-dagm-v1>
+<https://github.com/ilkayprncs/25902001_IlkaySik_QualityControl/releases/tag/model-resnet18-karma-v2>
 
 ```bash
-MODEL_ADRESI=https://github.com/ilkayprncs/25902001_IlkaySik_QualityControl/releases/download/model-resnet18-dagm-v1/kalite.onnx
+MODEL_ADRESI=https://github.com/ilkayprncs/25902001_IlkaySik_QualityControl/releases/download/model-resnet18-karma-v2/kalite.1.onnx
 curl -L -o kalite.onnx "$MODEL_ADRESI"
 sha256sum kalite.onnx
-# beklenen: 965e98fbfbccbadd8e095057978147640c9f5c73df0bfc0f0635b1df29b5bd0b
+# beklenen: 924e942049272fecb8dc6de7e9b48978e4eadbd369087958bad454983041dc9b
 ```
 
 Modeli ya yukarıdaki gibi API ile sürüm olarak yükleyin, ya da `.env` içinde
@@ -310,7 +332,7 @@ Modeli ya yukarıdaki gibi API ile sürüm olarak yükleyin, ya da `.env` içind
 (`vision/model_indir.sh`):
 
 ```bash
-MODEL_URL=https://github.com/ilkayprncs/25902001_IlkaySik_QualityControl/releases/download/model-resnet18-dagm-v1/kalite.onnx
+MODEL_URL=https://github.com/ilkayprncs/25902001_IlkaySik_QualityControl/releases/download/model-resnet18-karma-v2/kalite.1.onnx
 VISION_MODU=gercek
 VISION_GIRDI_BOYUTU=320
 ```
