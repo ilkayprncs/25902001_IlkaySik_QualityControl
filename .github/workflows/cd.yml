@@ -72,49 +72,55 @@ jobs:
       # Ayni proje adi kullanilir ki runner, makinede elle baslatilmis
       # yigini yonetsin; boylece volume'lar ve veriler korunur.
       COMPOSE_PROJECT_NAME: kkontrol
+      ETIKET: ${{ needs.imaj.outputs.etiket }}
+      DEPO: ${{ needs.imaj.outputs.depo }}
     defaults:
       run:
-        shell: bash
+        # Windows runner'inda "bash" WSL'e yonlenebildigi icin her adim
+        # Windows'ta her zaman bulunan PowerShell ile calistirilir.
+        shell: powershell
     steps:
       - uses: actions/checkout@v4
 
       - name: Ayar dosyasini hazirla
         run: |
-          set -euo pipefail
-          ETIKET=${{ needs.imaj.outputs.etiket }}
-          cp .env.example .env
-          grep -v -E '^(SURUM|WEB_IMAJ|VISION_IMAJ)=' .env > .env.gecici
-          {
-            echo "SURUM=$ETIKET"
-            echo "WEB_IMAJ=ghcr.io/${{ needs.imaj.outputs.depo }}-web:$ETIKET"
-            echo "VISION_IMAJ=ghcr.io/${{ needs.imaj.outputs.depo }}-vision:$ETIKET"
-          } >> .env.gecici
-          mv .env.gecici .env
+          $satirlar = Get-Content .env.example |
+            Where-Object { $_ -notmatch '^(SURUM|WEB_IMAJ|VISION_IMAJ)=' }
+          $satirlar += "SURUM=$env:ETIKET"
+          $satirlar += "WEB_IMAJ=ghcr.io/$env:DEPO-web:$env:ETIKET"
+          $satirlar += "VISION_IMAJ=ghcr.io/$env:DEPO-vision:$env:ETIKET"
+          $satirlar | Out-File -FilePath .env -Encoding ascii
 
       - name: GHCR oturumu
-        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+        run: |
+          "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+          if ($LASTEXITCODE -ne 0) { exit 1 }
 
       - name: Imajlari cek ve dagit
         run: |
-          set -euo pipefail
           docker compose pull web worker vision
+          if ($LASTEXITCODE -ne 0) { exit 1 }
           docker compose up -d --no-build
+          if ($LASTEXITCODE -ne 0) { exit 1 }
 
       - name: Dagitimi dogrula
         run: |
-          set -euo pipefail
-          ETIKET=${{ needs.imaj.outputs.etiket }}
-          for i in $(seq 1 60); do
-            if curl -fsS http://localhost/saglik | grep -q "\"surum\":\"$ETIKET\""; then
-              echo "dagitim tamam: $ETIKET"
-              curl -fsS http://localhost/saglik
+          for ($i = 1; $i -le 60; $i++) {
+            try {
+              $yanit = Invoke-RestMethod -Uri http://localhost/saglik -TimeoutSec 5
+            } catch {
+              $yanit = $null
+            }
+            if ($yanit -and $yanit.surum -eq $env:ETIKET) {
+              Write-Host "dagitim tamam: $env:ETIKET"
+              $yanit | ConvertTo-Json -Compress | Write-Host
               exit 0
-            fi
-            sleep 3
-          done
-          echo "dagitim dogrulanamadi" >&2
-          docker compose ps >&2
-          docker compose logs --tail=100 >&2
+            }
+            Start-Sleep -Seconds 3
+          }
+          Write-Host "dagitim dogrulanamadi"
+          docker compose ps
+          docker compose logs --tail=100
           exit 1
 
   dagit_uzak:
