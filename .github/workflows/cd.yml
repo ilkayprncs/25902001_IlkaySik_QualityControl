@@ -82,13 +82,26 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Her dagitimda .env yeniden uretilir. Dagitima ozgu ayarlar (orn.
+      # gercek model modu) depo degiskenlerinden alinir ki bir sonraki
+      # dagitim onlari sifirlamasin: Settings > Secrets and variables >
+      # Actions > Variables (VISION_MODU, VISION_GIRDI_BOYUTU).
       - name: Ayar dosyasini hazirla
+        env:
+          VISION_MODU: ${{ vars.VISION_MODU }}
+          VISION_GIRDI_BOYUTU: ${{ vars.VISION_GIRDI_BOYUTU }}
         run: |
-          $satirlar = Get-Content .env.example |
-            Where-Object { $_ -notmatch '^(SURUM|WEB_IMAJ|VISION_IMAJ)=' }
+          $gecersiz = '^(SURUM|WEB_IMAJ|VISION_IMAJ)='
+          if ($env:VISION_MODU) { $gecersiz += '|^VISION_MODU=' }
+          if ($env:VISION_GIRDI_BOYUTU) { $gecersiz += '|^VISION_GIRDI_BOYUTU=' }
+          $satirlar = Get-Content .env.example | Where-Object { $_ -notmatch $gecersiz }
           $satirlar += "SURUM=$env:ETIKET"
           $satirlar += "WEB_IMAJ=ghcr.io/$env:DEPO-web:$env:ETIKET"
           $satirlar += "VISION_IMAJ=ghcr.io/$env:DEPO-vision:$env:ETIKET"
+          if ($env:VISION_MODU) { $satirlar += "VISION_MODU=$env:VISION_MODU" }
+          if ($env:VISION_GIRDI_BOYUTU) {
+            $satirlar += "VISION_GIRDI_BOYUTU=$env:VISION_GIRDI_BOYUTU"
+          }
           $satirlar | Out-File -FilePath .env -Encoding ascii
 
       # PowerShell'in boru hatti --password-stdin ile duzgun calismadigi icin

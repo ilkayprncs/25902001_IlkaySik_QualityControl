@@ -410,6 +410,15 @@ doğrudan okunur.
 4. Başka secret gerekmez: GHCR oturumu iş akışının kendi
    `secrets.GITHUB_TOKEN`'ı ile açılır (`packages: read`).
 
+**Dağıtıma özgü ayarlar.** `.env` her dağıtımda `.env.example`'dan yeniden
+üretildiği için, dağıtılan sistemde kalıcı olması istenen ayarlar **depo
+değişkeni** olarak tanımlanır (Settings → Secrets and variables → Actions →
+Variables). Desteklenenler: `VISION_MODU` ve `VISION_GIRDI_BOYUTU`. Örneğin
+gerçek modelle çalışan bir kurulum için `VISION_MODU=gercek`,
+`VISION_GIRDI_BOYUTU=320`. Tanımlı değillerse `.env.example` değerleri geçerli
+olur. Yüklenen model dosyası adlandırılmış volume'da durduğu için dağıtımlar
+arasında korunur.
+
 Dağıtım işi `COMPOSE_PROJECT_NAME=kkontrol` kullanır; yani elle
 `docker compose up` ile başlattığınız yığının **aynısını** yönetir, veritabanı
 ve model volume'ları korunur. `.env` her dağıtımda `.env.example`'dan üretilir,
