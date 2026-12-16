@@ -356,13 +356,41 @@ kullanılır (CD dağıtımında commit SHA ile doldurulur). Verilmemişse ya da
 gerekmeden gerçek commit SHA'sı görünür. `git` komutu kullanılmaz, dosyalar
 doğrudan okunur.
 
-- **CD** (`.github/workflows/cd.yml`): `main`'e merge edilince `web` ve `vision`
-  imajlarını commit SHA etiketiyle GHCR'ye gönderir, SSH ile sunucuda
-  `docker compose pull && up -d` çalıştırır ve `/saglik` yanıtındaki `surum`
-  alanının yeni SHA'yı gösterdiğini doğrular.
-- Gereken GitHub Secrets: `SUNUCU_ADRESI`, `SUNUCU_KULLANICI`,
-  `SUNUCU_SSH_ANAHTARI`, `SUNUCU_DIZINI`, `GHCR_TOKEN`, (isteğe bağlı) `MODEL_URL`.
-  **Secret'lar depoda ve git geçmişinde yer almaz.**
+- **CD** (`.github/workflows/cd.yml`): `main`'e merge edilince `imaj` işi `web`
+  ve `vision` imajlarını commit SHA etiketiyle GHCR'ye gönderir; ardından
+  dağıtım işi sunucuda `docker compose pull && up -d --no-build` çalıştırır ve
+  `/saglik` yanıtındaki `surum` alanının yeni SHA'yı gösterdiğini doğrular.
+  Doğrulanamazsa iş akışı **başarısız olur** (servis durumu ve loglar basılır).
+
+İki dağıtım hedefi vardır; depo değişkeni `DAGITIM_HEDEFI` ile seçilir
+(Settings → Secrets and variables → Actions → **Variables**):
+
+| `DAGITIM_HEDEFI` | Çalışan iş | Sunucu |
+| --- | --- | --- |
+| tanımsız / `yerel` (varsayılan) | `dagit_yerel` | kendi makinenizdeki **self-hosted runner** |
+| `uzak` | `dagit_uzak` | SSH ile erişilen uzak sunucu |
+
+**Yerel sunucu (self-hosted runner) kurulumu** — sunucu kendi bilgisayarınızdır:
+
+1. Depoda **Settings → Actions → Runners → New self-hosted runner**; işletim
+   sisteminizi seçin ve sayfadaki `config` komutunu depo kökünün **dışında**
+   bir klasörde çalıştırın (örn. `C:\actions-runner`).
+2. Runner'ı servis olarak başlatın (Windows'ta `run.cmd`, ya da
+   `svc.sh install && svc.sh start`). Docker Desktop açık olmalıdır.
+3. Runner makinesinde `docker`, `docker compose`, `curl` ve `bash` bulunmalıdır
+   (Windows'ta Git for Bash + Docker Desktop yeterlidir).
+4. Başka secret gerekmez: GHCR oturumu iş akışının kendi
+   `secrets.GITHUB_TOKEN`'ı ile açılır (`packages: read`).
+
+Dağıtım işi `COMPOSE_PROJECT_NAME=kkontrol` kullanır; yani elle
+`docker compose up` ile başlattığınız yığının **aynısını** yönetir, veritabanı
+ve model volume'ları korunur. `.env` her dağıtımda `.env.example`'dan üretilir,
+üzerine `SURUM`, `WEB_IMAJ`, `VISION_IMAJ` yazılır.
+
+**Uzak sunucu (SSH) için** gereken GitHub Secrets: `SUNUCU_ADRESI`,
+`SUNUCU_KULLANICI`, `SUNUCU_SSH_ANAHTARI`, `SUNUCU_DIZINI`, `GHCR_TOKEN`.
+Her iki hedefte de `MODEL_URL` isteğe bağlıdır.
+**Secret'lar depoda ve git geçmişinde yer almaz.**
 
 **Önceki sürüme dönüş:**
 

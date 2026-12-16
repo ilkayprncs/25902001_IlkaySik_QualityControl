@@ -50,8 +50,71 @@ jobs:
             ghcr.io/${{ github.repository }}-vision:${{ steps.etiket.outputs.deger }}
             ghcr.io/${{ github.repository }}-vision:latest
 
-  dagit:
+  # Dagitim hedefi iki turlu olabilir:
+  #   - dagit_yerel : kendi makinenizdeki self-hosted runner (varsayilan)
+  #   - dagit_uzak  : SSH ile erisilen uzak sunucu
+  # Depo degiskeni DAGITIM_HEDEFI ile secilir (Settings > Secrets and
+  # variables > Actions > Variables). Tanimli degilse "yerel" kabul edilir.
+
+  dagit_yerel:
     needs: imaj
+    if: ${{ vars.DAGITIM_HEDEFI != 'uzak' }}
+    runs-on: [self-hosted]
+    permissions:
+      contents: read
+      packages: read
+    env:
+      # Ayni proje adi kullanilir ki runner, makinede elle baslatilmis
+      # yigini yonetsin; boylece volume'lar ve veriler korunur.
+      COMPOSE_PROJECT_NAME: kkontrol
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Ayar dosyasini hazirla
+        run: |
+          set -euo pipefail
+          ETIKET=${{ needs.imaj.outputs.etiket }}
+          cp .env.example .env
+          grep -v -E '^(SURUM|WEB_IMAJ|VISION_IMAJ)=' .env > .env.gecici
+          {
+            echo "SURUM=$ETIKET"
+            echo "WEB_IMAJ=ghcr.io/${{ github.repository }}-web:$ETIKET"
+            echo "VISION_IMAJ=ghcr.io/${{ github.repository }}-vision:$ETIKET"
+          } >> .env.gecici
+          mv .env.gecici .env
+
+      - name: GHCR oturumu
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+
+      - name: Imajlari cek ve dagit
+        run: |
+          set -euo pipefail
+          docker compose pull web worker vision
+          docker compose up -d --no-build
+
+      - name: Dagitimi dogrula
+        run: |
+          set -euo pipefail
+          ETIKET=${{ needs.imaj.outputs.etiket }}
+          for i in $(seq 1 60); do
+            if curl -fsS http://localhost/saglik | grep -q "\"surum\":\"$ETIKET\""; then
+              echo "dagitim tamam: $ETIKET"
+              curl -fsS http://localhost/saglik
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "dagitim dogrulanamadi" >&2
+          docker compose ps >&2
+          docker compose logs --tail=100 >&2
+          exit 1
+
+  dagit_uzak:
+    needs: imaj
+    if: ${{ vars.DAGITIM_HEDEFI == 'uzak' }}
     runs-on: ubuntu-latest
     steps:
       - name: Sunucuya SSH ile dagit
