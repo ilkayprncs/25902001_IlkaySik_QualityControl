@@ -16,11 +16,16 @@ jobs:
       packages: write
     outputs:
       etiket: ${{ steps.etiket.outputs.deger }}
+      depo: ${{ steps.etiket.outputs.depo }}
     steps:
       - uses: actions/checkout@v4
 
       - id: etiket
-        run: echo "deger=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "deger=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+          # Docker imaj adlari kucuk harf olmak zorundadir; depo adinda
+          # buyuk harf bulunabilecegi icin kucultulur.
+          echo "depo=${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
 
       - uses: docker/login-action@v3
         with:
@@ -36,8 +41,8 @@ jobs:
           build-args: |
             SURUM=${{ steps.etiket.outputs.deger }}
           tags: |
-            ghcr.io/${{ github.repository }}-web:${{ steps.etiket.outputs.deger }}
-            ghcr.io/${{ github.repository }}-web:latest
+            ghcr.io/${{ steps.etiket.outputs.depo }}-web:${{ steps.etiket.outputs.deger }}
+            ghcr.io/${{ steps.etiket.outputs.depo }}-web:latest
 
       - name: vision imajini olustur ve gonder
         uses: docker/build-push-action@v6
@@ -47,8 +52,8 @@ jobs:
           build-args: |
             MODEL_URL=${{ secrets.MODEL_URL }}
           tags: |
-            ghcr.io/${{ github.repository }}-vision:${{ steps.etiket.outputs.deger }}
-            ghcr.io/${{ github.repository }}-vision:latest
+            ghcr.io/${{ steps.etiket.outputs.depo }}-vision:${{ steps.etiket.outputs.deger }}
+            ghcr.io/${{ steps.etiket.outputs.depo }}-vision:latest
 
   # Dagitim hedefi iki turlu olabilir:
   #   - dagit_yerel : kendi makinenizdeki self-hosted runner (varsayilan)
@@ -81,8 +86,8 @@ jobs:
           grep -v -E '^(SURUM|WEB_IMAJ|VISION_IMAJ)=' .env > .env.gecici
           {
             echo "SURUM=$ETIKET"
-            echo "WEB_IMAJ=ghcr.io/${{ github.repository }}-web:$ETIKET"
-            echo "VISION_IMAJ=ghcr.io/${{ github.repository }}-vision:$ETIKET"
+            echo "WEB_IMAJ=ghcr.io/${{ needs.imaj.outputs.depo }}-web:$ETIKET"
+            echo "VISION_IMAJ=ghcr.io/${{ needs.imaj.outputs.depo }}-vision:$ETIKET"
           } >> .env.gecici
           mv .env.gecici .env
 
@@ -132,8 +137,8 @@ jobs:
             grep -v -E '^(SURUM|WEB_IMAJ|VISION_IMAJ)=' .env > .env.gecici || true
             {
               echo "SURUM=$ETIKET"
-              echo "WEB_IMAJ=ghcr.io/${{ github.repository }}-web:$ETIKET"
-              echo "VISION_IMAJ=ghcr.io/${{ github.repository }}-vision:$ETIKET"
+              echo "WEB_IMAJ=ghcr.io/${{ needs.imaj.outputs.depo }}-web:$ETIKET"
+              echo "VISION_IMAJ=ghcr.io/${{ needs.imaj.outputs.depo }}-vision:$ETIKET"
             } >> .env.gecici
             mv .env.gecici .env
             docker compose pull web worker vision
