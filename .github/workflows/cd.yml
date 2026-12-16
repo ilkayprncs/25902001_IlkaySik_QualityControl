@@ -91,10 +91,14 @@ jobs:
           $satirlar += "VISION_IMAJ=ghcr.io/$env:DEPO-vision:$env:ETIKET"
           $satirlar | Out-File -FilePath .env -Encoding ascii
 
+      # PowerShell'in boru hatti --password-stdin ile duzgun calismadigi icin
+      # (token UTF-16 olarak gidip "denied" aliniyor) resmi eylem kullanilir.
       - name: GHCR oturumu
-        run: |
-          "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
-          if ($LASTEXITCODE -ne 0) { exit 1 }
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Imajlari cek ve dagit
         run: |
