@@ -12,6 +12,7 @@ from app.bagimliliklar import Sayfalama, mevcut_kullanici, rol_gerek, sayfalama,
 from app.hatalar import hata
 from app.modeller import HatOlayi, Kullanici, ModelSurumu, Rol
 from app.semalar import ModelSurumuYaniti
+from app.servisler.vision_istemcisi import VisionHatasi, model_dogrula
 from app.vt import oturum_al
 
 yonlendirici = APIRouter(prefix="/api", tags=["model-surumleri"])
@@ -62,6 +63,17 @@ async def model_surumu_yukle(
     if toplam == 0:
         os.remove(yol)
         raise hata(422, "Model dosyasi bos")
+
+    # Uzanti kontrolu yetmez: bozuk bir dosya aktif surum olursa butun
+    # siniflandirmalar basarisiz olur. Vision servisine yukletilerek sinanir.
+    try:
+        gecerli, dogrulama_hatasi = model_dogrula(yol)
+    except VisionHatasi as istisna:
+        os.remove(yol)
+        raise hata(503, f"Model dogrulanamadi: {istisna}") from istisna
+    if not gecerli:
+        os.remove(yol)
+        raise hata(422, f"Gecerli bir ONNX modeli degil: {dogrulama_hatasi}")
 
     # Onceki aktif surumleri pasiflestir.
     for eski in oturum.scalars(select(ModelSurumu).where(ModelSurumu.aktif.is_(True))).all():

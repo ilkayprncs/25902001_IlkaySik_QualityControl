@@ -271,6 +271,12 @@ Bu yüzden veri 384'te hazırlanır, eğitim ve çıkarım 320'de yapılır. Ç�
 tarafında `VISION_GIRDI_BOYUTU` değişkeni eğitimdeki `--boyut` ile **aynı**
 olmalıdır.
 
+**Model dosyası doğrulanır:** yükleme sırasında uzantıya bakmak yetmez; dosya
+vision servisine yüklettirilip gerçekten çalışan bir ONNX modeli olduğu
+sınanır. Bozuk ya da ONNX olmayan bir dosya **422** ile reddedilir (aksi hâlde
+aktif sürüm olup bütün sınıflandırmaları bozardı). Vision servisine
+ulaşılamazsa yükleme **503** verir.
+
 **Modeli sisteme yükleme** (model dosyası git deposunda **tutulmaz**):
 
 ```bash

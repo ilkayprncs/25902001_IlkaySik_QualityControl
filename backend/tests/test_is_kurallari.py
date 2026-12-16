@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import io
 import uuid
+from pathlib import Path
 
 import pytest
 
@@ -138,14 +139,29 @@ def test_model_dosyasi_onnx_degilse_415(istemci, muhendis):
     assert yanit.status_code == 415, yanit.text
 
 
+def test_bozuk_onnx_dosyasi_422(istemci, muhendis):
+    """Uzantisi .onnx olan ama yuklenemeyen dosya kabul edilmemelidir.
+
+    Kabul edilseydi aktif surum olur ve butun siniflandirmalar 500 verirdi.
+    """
+    yanit = istemci.post(
+        "/api/model-surumleri",
+        files={"dosya": ("bozuk.onnx", io.BytesIO(b"\x08\x01model"), "application/octet-stream")},
+        data={"etiket": f"bozuk-{uuid.uuid4().hex[:6]}"},
+        headers=baslik(muhendis),
+    )
+    assert yanit.status_code == 422, yanit.text
+
+
 def test_model_surumu_yuklenince_onceki_pasif_olur(istemci, muhendis):
+    minik = (Path(__file__).parent / "veri" / "minik.onnx").read_bytes()
     etiketler = []
     for _ in range(2):
         etiket = f"surum-{uuid.uuid4().hex[:6]}"
         etiketler.append(etiket)
         yanit = istemci.post(
             "/api/model-surumleri",
-            files={"dosya": (f"{etiket}.onnx", io.BytesIO(b"\x08\x01model"), "application/octet-stream")},
+            files={"dosya": (f"{etiket}.onnx", io.BytesIO(minik), "application/octet-stream")},
             data={"etiket": etiket},
             headers=baslik(muhendis),
         )

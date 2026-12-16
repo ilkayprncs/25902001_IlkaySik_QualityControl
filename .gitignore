@@ -14,3 +14,4 @@ venv/
 egitim/veri/
 .env.yedek
 .env.gecici
+!backend/tests/veri/minik.onnx

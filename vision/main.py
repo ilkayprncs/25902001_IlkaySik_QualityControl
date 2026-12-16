@@ -53,9 +53,37 @@ class SiniflandirmaYaniti(BaseModel):
     model_surumu: str | None = None
 
 
+class ModelDogrulamaIstegi(BaseModel):
+    model_yolu: str
+
+
 @uygulama.get("/saglik")
 def saglik() -> dict:
     return {"durum": "ok", "mod": MOD, "girdi_boyutu": GIRDI_BOYUTU}
+
+
+@uygulama.post("/model-dogrula")
+def model_dogrula(istek: ModelDogrulamaIstegi) -> dict:
+    """Yuklenen dosyanin gercekten yuklenebilir bir ONNX modeli oldugunu sinar.
+
+    Uzanti kontrolu yetmez: bozuk ya da ONNX olmayan bir dosya aktif surum
+    olursa tum siniflandirmalar 500 verir. Yukleme sirasinda burada yakalanir.
+    """
+    try:
+        oturum = _oturum_al(istek.model_yolu)
+    except HTTPException:
+        raise
+    except Exception as istisna:
+        with _kilit:
+            _oturumlar.pop(istek.model_yolu, None)
+        return {"gecerli": False, "hata": str(istisna)[:300]}
+
+    girdiler = oturum.get_inputs()
+    if len(girdiler) != 1 or len(girdiler[0].shape) != 4:
+        with _kilit:
+            _oturumlar.pop(istek.model_yolu, None)
+        return {"gecerli": False, "hata": "model tek bir NCHW girdi beklemiyor"}
+    return {"gecerli": True, "hata": None}
 
 
 def _sahte_karar(dosya_adi: str) -> tuple[str, float]:

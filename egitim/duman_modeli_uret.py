@@ -19,7 +19,11 @@ from onnx import TensorProto, helper, numpy_helper
 
 def uret(cikti: str, boyut: int = 224) -> None:
     # Girdi: NCHW, normalize edilmis (vision servisi boyle gonderir)
-    girdi = helper.make_tensor_value_info("girdi", TensorProto.FLOAT, [1, 3, boyut, boyut])
+    # Yukseklik/genislik dinamik birakilir: model GlobalAveragePool kullandigi
+    # icin her girdi boyutunda calisir, VISION_GIRDI_BOYUTU ne olursa olsun.
+    girdi = helper.make_tensor_value_info(
+        "girdi", TensorProto.FLOAT, [1, 3, "yukseklik", "genislik"]
+    )
     skorlar = helper.make_tensor_value_info("skorlar", TensorProto.FLOAT, [1, 2])
 
     # GlobalAveragePool -> [1,3,1,1] -> Flatten -> [1,3] -> Gemm -> [1,2] -> Softmax
