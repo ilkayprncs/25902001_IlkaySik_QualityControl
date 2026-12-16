@@ -87,6 +87,8 @@ def main() -> None:
     ayrıstirici.add_argument("--yigin", type=int, default=32)
     ayrıstirici.add_argument("--boyut", type=int, default=224)
     ayrıstirici.add_argument("--ogrenme-orani", type=float, default=3e-4)
+    ayrıstirici.add_argument("--surdur", default="",
+                             help="daha once kaydedilmis .pt dosyasindan devam et")
     secenek = ayrıstirici.parse_args()
 
     aygit = "cuda" if torch.cuda.is_available() else "cpu"
@@ -95,7 +97,11 @@ def main() -> None:
         secenek.veri, secenek.boyut, secenek.yigin
     )
 
-    model = model_kur().to(aygit)
+    model = model_kur()
+    if secenek.surdur:
+        model.load_state_dict(torch.load(secenek.surdur, map_location="cpu"))
+        print(f"agirliklar yuklendi: {secenek.surdur}")
+    model = model.to(aygit)
     kayip_fn = nn.CrossEntropyLoss()
     eniyileyici = torch.optim.AdamW(model.parameters(), lr=secenek.ogrenme_orani)
     # Ogrenme orani donemler boyunca kosinus egrisiyle dusurulur; son donemlerde
@@ -130,6 +136,12 @@ def main() -> None:
 
     if en_iyi_dogruluk > 0:
         model.load_state_dict(en_iyi_agirlik)
+
+    # Agirliklar .pt olarak da saklanir: egitimi --surdur ile uzatmak
+    # gerekirse sifirdan baslamak gerekmesin.
+    agirlik_yolu = os.path.splitext(secenek.cikti)[0] + ".pt"
+    torch.save(model.state_dict(), agirlik_yolu)
+    print(f"agirliklar yazildi: {agirlik_yolu}")
     son_dogruluk = dogrulugu_olc(model, test_yukleyici, aygit)
     print(f"son test dogrulugu: {son_dogruluk:.4f} (en iyi donem secildi)")
     if son_dogruluk < 0.85:
