@@ -583,3 +583,4 @@ sudo kill -9 $(docker inspect -f '{{.State.Pid}}' kkontrol-web-1)  # kendiliğin
 ├── egitim/                 # model eğitimi ve ONNX dışa aktarımı
 └── .github/workflows/      # ci.yml, cd.yml
 ```
+<!-- sunum demo -->
